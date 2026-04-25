@@ -1,0 +1,222 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+
+<!-- Stats row -->
+{% set used = extractions|length %}
+{% set quota = 10 %}
+{% set pct = ((used / quota) * 100)|int %}
+<div class="row g-3 mb-4">
+  <div class="col-sm-3">
+    <div class="card p-3 d-flex flex-row align-items-center gap-3">
+      <div class="rounded-3 p-2" style="background:#e8f1fb">
+        <i class="bi bi-files fs-4" style="color:#2e75b6"></i>
+      </div>
+      <div>
+        <div class="fw-bold fs-5">{{ used }}</div>
+        <div class="text-muted small">Documents traités</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-3">
+    <div class="card p-3 d-flex flex-row align-items-center gap-3">
+      <div class="rounded-3 p-2" style="background:#d4edda">
+        <i class="bi bi-check-circle fs-4" style="color:#155724"></i>
+      </div>
+      <div>
+        <div class="fw-bold fs-5">{{ extractions|selectattr('status','equalto','done')|list|length }}</div>
+        <div class="text-muted small">Réussies</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-3">
+    <div class="card p-3 d-flex flex-row align-items-center gap-3">
+      <div class="rounded-3 p-2" style="background:#f8d7da">
+        <i class="bi bi-exclamation-triangle fs-4" style="color:#721c24"></i>
+      </div>
+      <div>
+        <div class="fw-bold fs-5">{{ extractions|selectattr('status','equalto','error')|list|length }}</div>
+        <div class="text-muted small">Erreurs</div>
+      </div>
+    </div>
+  </div>
+  <!-- Quota card -->
+  <div class="col-sm-3">
+    <div class="card p-3">
+      <div class="d-flex justify-content-between align-items-center mb-1">
+        <span class="small fw-semibold" style="color:#1a3a5c">
+          <i class="bi bi-hdd me-1"></i>Quota
+        </span>
+        <span class="small fw-bold {% if used >= quota %}text-danger{% elif used >= 8 %}text-warning{% else %}text-success{% endif %}">
+          {{ used }} / {{ quota }}
+        </span>
+      </div>
+      <div class="progress" style="height:8px;border-radius:4px">
+        <div class="progress-bar {% if used >= quota %}bg-danger{% elif used >= 8 %}bg-warning{% else %}bg-success{% endif %}"
+             style="width:{{ pct }}%;border-radius:4px" role="progressbar"
+             aria-valuenow="{{ used }}" aria-valuemin="0" aria-valuemax="{{ quota }}"></div>
+      </div>
+      <div class="text-muted mt-1" style="font-size:.72rem">
+        {% if used >= quota %}Quota atteint — supprimez un document{% else %}{{ quota - used }} emplacement(s) disponible(s){% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Upload zone -->
+<div class="card mb-4" id="upload">
+  <div class="card-header py-3 d-flex align-items-center justify-content-between" style="background:#1a3a5c">
+    <h5 class="mb-0 text-white"><i class="bi bi-cloud-upload me-2"></i>Importer un PDF</h5>
+    {% if used >= quota %}
+    <span class="badge bg-danger">Quota atteint</span>
+    {% endif %}
+  </div>
+  <div class="card-body p-4">
+    <form method="POST" action="{{ url_for('main.upload') }}" enctype="multipart/form-data" id="uploadForm">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <div class="upload-zone" id="dropZone">
+        <i class="bi bi-file-earmark-pdf fs-1 text-muted mb-2"></i>
+        <p class="mb-1 fw-semibold" id="uploadTitle">Glissez votre PDF ici ou cliquez pour sélectionner</p>
+        <p class="text-muted small mb-0" id="uploadHint">Taille max : 16 Mo — Fichiers PDF uniquement</p>
+        <p class="small mb-0 mt-1 d-none" id="uploadMeta">
+          <i class="bi bi-check-circle-fill text-success me-1"></i>
+          <span id="fileName"></span>
+          <span class="text-muted">(</span>
+          <span class="text-muted" id="fileSize"></span>
+          <span class="text-muted">)</span>
+        </p>
+        <input type="file" name="pdf_file" id="pdfInput" accept=".pdf" class="d-none" required />
+      </div>
+      <button type="submit" class="btn mt-3" id="submitBtn"
+              style="background:#1a3a5c;color:#fff;border-radius:10px;padding:.6rem 1.8rem;font-weight:600"
+              {% if used >= quota %}disabled title="Quota atteint"{% else %}disabled{% endif %}>
+        <i class="bi bi-play-fill me-1"></i>Lancer l'extraction
+      </button>
+      {% if used >= quota %}
+      <p class="text-danger small mt-2 mb-0">
+        <i class="bi bi-exclamation-circle me-1"></i>
+        Quota atteint ({{ quota }}/{{ quota }}). Supprimez un document pour importer un nouveau PDF.
+      </p>
+      {% endif %}
+    </form>
+  </div>
+</div>
+
+<!-- History table -->
+<div class="card">
+  <div class="card-header bg-white py-3 border-bottom">
+    <h5 class="mb-0"><i class="bi bi-clock-history me-2 text-muted"></i>Historique des extractions</h5>
+  </div>
+  <div class="card-body p-0">
+    {% if extractions %}
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th class="ps-4">#</th>
+            <th>Fichier</th>
+            <th>Pages</th>
+            <th>Type</th>
+            <th>Statut</th>
+            <th>Date</th>
+            <th class="text-center">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for ext in extractions %}
+          <tr>
+            <td class="ps-4 text-muted small">{{ ext.id }}</td>
+            <td>
+              <i class="bi bi-file-earmark-pdf text-danger me-1"></i>
+              <span class="fw-semibold">{{ ext.filename }}</span>
+            </td>
+            <td>{{ ext.pages or '—' }}</td>
+            <td>
+              {% if ext.method == 'text_based' %}
+                <span class="badge bg-primary bg-opacity-10 text-primary">Natif</span>
+              {% elif ext.method == 'image_based' %}
+                <span class="badge bg-warning bg-opacity-10 text-warning">OCR</span>
+              {% else %}
+                <span class="text-muted small">—</span>
+              {% endif %}
+            </td>
+            <td>
+              <span class="badge badge-status-{{ ext.status }} px-2 py-1 rounded-pill">
+                {% if ext.status == 'done' %}<i class="bi bi-check-circle me-1"></i>Réussi
+                {% elif ext.status == 'error' %}<i class="bi bi-x-circle me-1"></i>Erreur
+                {% elif ext.status == 'processing' %}<i class="bi bi-arrow-repeat me-1"></i>En cours
+                {% else %}<i class="bi bi-hourglass me-1"></i>En attente{% endif %}
+              </span>
+            </td>
+            <td class="text-muted small">{{ ext.created_at[:16] }}</td>
+            <td class="text-center">
+              <div class="d-flex gap-1 justify-content-center">
+                <a href="{{ url_for('main.result', extraction_id=ext.id) }}"
+                   class="btn btn-sm btn-outline-secondary" title="Voir le résultat">
+                  <i class="bi bi-eye"></i>
+                </a>
+                <button type="button"
+                        class="btn btn-sm btn-outline-danger"
+                        title="Supprimer"
+                        data-bs-toggle="modal"
+                        data-bs-target="#deleteModal"
+                        data-id="{{ ext.id }}"
+                        data-name="{{ ext.filename }}">
+                  <i class="bi bi-trash3"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="text-center py-5 text-muted">
+      <i class="bi bi-inbox fs-1 d-block mb-2"></i>
+      Aucune extraction pour le moment.
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Delete confirmation modal -->
+<div class="modal fade" id="deleteModal" tabindex="-1" aria-labelledby="deleteModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header border-0 pb-0">
+        <h5 class="modal-title fw-bold text-danger" id="deleteModalLabel">
+          <i class="bi bi-trash3 me-2"></i>Supprimer le document
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body pt-2">
+        <p class="mb-1">Vous êtes sur le point de supprimer :</p>
+        <div class="alert alert-warning py-2 d-flex align-items-center gap-2 mb-2">
+          <i class="bi bi-file-earmark-pdf text-danger"></i>
+          <strong id="modalFileName"></strong>
+        </div>
+        <p class="text-muted small mb-0">
+          Le fichier PDF et les données d'extraction seront définitivement supprimés.
+          Cette action est irréversible.
+        </p>
+      </div>
+      <div class="modal-footer border-0">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annuler</button>
+        <form id="deleteForm" method="POST" action="">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <button type="submit" class="btn btn-danger">
+            <i class="bi bi-trash3 me-1"></i>Supprimer définitivement
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}

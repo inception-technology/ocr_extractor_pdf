@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Connexion</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-icons/1.11.3/font/bootstrap-icons.min.css" />
+  <style>
+    :root { --brand: #1a3a5c; --brand-light: #2e75b6; --accent: #e87722; }
+    body {
+      background: linear-gradient(135deg, #1a3a5c 0%, #2e75b6 60%, #e87722 100%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Segoe UI', sans-serif;
+    }
+    .login-card {
+      background: #fff;
+      border-radius: 20px;
+      box-shadow: 0 20px 60px rgba(0,0,0,.25);
+      padding: 2.5rem 2.8rem;
+      width: 100%;
+      max-width: 420px;
+    }
+    .brand-icon {
+      width: 64px; height: 64px;
+      background: var(--brand);
+      border-radius: 16px;
+      display: flex; align-items: center; justify-content: center;
+      margin: 0 auto 1.2rem;
+    }
+    .brand-icon i { font-size: 2rem; color: #fff; }
+    .brand-title { font-size: 1.8rem; font-weight: 800; color: var(--brand); letter-spacing: 1px; }
+    .brand-title span { color: var(--accent); }
+    .form-control:focus { border-color: var(--brand-light); box-shadow: 0 0 0 .2rem rgba(46,117,182,.2); }
+    .btn-login {
+      background: var(--brand); color: #fff; border: none;
+      border-radius: 10px; padding: .65rem 1rem; font-weight: 600;
+      transition: .2s;
+    }
+    .btn-login:hover { background: var(--brand-light); color: #fff; }
+    .input-group-text { background: #f4f6fb; border-right: none; }
+    .form-control { border-left: none; }
+    .form-control:focus { border-left: none; }
+    .hint-box {
+      background: #f0f6ff;
+      border-left: 3px solid var(--brand-light);
+      border-radius: 8px;
+      padding: .6rem 1rem;
+      font-size: .82rem;
+      color: #555;
+    }
+  </style>
+</head>
+<body>
+  <div class="login-card">
+
+    <div class="brand-icon">
+      <i class="bi bi-file-earmark-text-fill"></i>
+    </div>
+    <div class="text-center mb-4">
+      <h1 class="brand-title">Extract<span>PDF</span></h1>
+      <p class="text-muted" style="font-size:.9rem">Solution d'extraction documentaire PDF</p>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+        <div class="alert alert-{{ category }} py-2 small">{{ message }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    <form method="POST" action="{{ url_for('auth.login') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <div class="mb-3">
+        <label class="form-label fw-semibold text-secondary small">Identifiant</label>
+        <div class="input-group">
+          <span class="input-group-text"><i class="bi bi-person text-muted"></i></span>
+          <input type="text" name="username" class="form-control"
+                 placeholder="Votre nom d'utilisateur" required autofocus />
+        </div>
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label fw-semibold text-secondary small">Mot de passe</label>
+        <div class="input-group">
+          <span class="input-group-text"><i class="bi bi-lock text-muted"></i></span>
+          <input type="password" name="password" id="pwdInput" class="form-control"
+                 placeholder="••••••••" required />
+          <button type="button" class="btn btn-outline-secondary" id="togglePwd"
+                  style="border-left:none">
+            <i class="bi bi-eye" id="eyeIcon"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="form-check mb-3">
+        <input class="form-check-input" type="checkbox" name="remember" id="remember" />
+        <label class="form-check-label small text-muted" for="remember">Se souvenir de moi</label>
+      </div>
+
+      <button type="submit" class="btn btn-login w-100">
+        <i class="bi bi-box-arrow-in-right me-2"></i>Connexion
+      </button>
+    </form>
+
+    <div class="hint-box mt-4">
+      <i class="bi bi-info-circle me-1"></i>
+      Application de démonstration, ne pas utiliser de données sensibles.
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/login.js') }}"></script>
+</body>
+</html>

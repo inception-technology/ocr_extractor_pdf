@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}PDF Extractor{% endblock %}</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-icons/1.11.3/font/bootstrap-icons.min.css" />
+  <style>
+    :root {
+      --brand: #1a3a5c;
+      --brand-light: #2e75b6;
+      --accent: #e87722;
+    }
+    body { background: #f4f6fb; font-family: 'Segoe UI', sans-serif; }
+    .navbar { background: var(--brand) !important; }
+    .navbar-brand { font-weight: 700; letter-spacing: 1px; color: #fff !important; }
+    .navbar-brand span { color: var(--accent); }
+    .sidebar { min-height: 100vh; background: #fff; border-right: 1px solid #e0e6ef; padding-top: 1.5rem; }
+    .sidebar .nav-link { color: #555; border-radius: 8px; margin-bottom: 4px; }
+    .sidebar .nav-link:hover, .sidebar .nav-link.active { background: #e8f1fb; color: var(--brand); font-weight: 600; }
+    .sidebar .nav-link i { width: 22px; }
+    .card { border: none; border-radius: 14px; box-shadow: 0 2px 12px rgba(0,0,0,.06); }
+    .card-header { border-radius: 14px 14px 0 0 !important; }
+    .badge-status-done    { background: #d4edda; color: #155724; }
+    .badge-status-error   { background: #f8d7da; color: #721c24; }
+    .badge-status-processing { background: #fff3cd; color: #856404; }
+    .badge-status-pending { background: #e2e3e5; color: #383d41; }
+    pre.json-output { background: #1e1e2e; color: #cdd6f4; border-radius: 10px;
+                      padding: 1rem; font-size: .78rem; max-height: 480px; overflow-y: auto; }
+    .upload-zone { border: 2px dashed var(--brand-light); border-radius: 14px;
+                   padding: 2.5rem; text-align: center; cursor: pointer; transition: .2s; }
+    .upload-zone:hover { background: #e8f1fb; }
+  </style>
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+
+{% if current_user.is_authenticated %}
+<nav class="navbar navbar-dark px-4 py-2">
+  <a class="navbar-brand" href="{{ url_for('main.dashboard') }}">
+    <i class="bi bi-file-earmark-text-fill me-1"></i>Extract<span>PDF</span>
+  </a>
+  <div class="d-flex align-items-center gap-3">
+    <span class="text-white-50 small"><i class="bi bi-person-circle me-1"></i>{{ current_user.username }}</span>
+    <a href="{{ url_for('auth.logout') }}" class="btn btn-sm btn-outline-light">
+      <i class="bi bi-box-arrow-right"></i> Déconnexion
+    </a>
+  </div>
+</nav>
+
+<div class="container-fluid">
+  <div class="row">
+    <nav class="col-md-2 sidebar d-none d-md-block py-3">
+      <ul class="nav flex-column px-2">
+        <li class="nav-item">
+          <a class="nav-link {% if request.endpoint == 'main.dashboard' %}active{% endif %}"
+             href="{{ url_for('main.dashboard') }}">
+            <i class="bi bi-grid-1x2-fill me-2"></i>Tableau de bord
+          </a>
+        </li>
+        <li class="nav-item mt-3">
+          <span class="text-muted small px-3 text-uppercase" style="font-size:.7rem">Extraction</span>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link" href="{{ url_for('main.dashboard') }}#upload">
+            <i class="bi bi-cloud-upload me-2"></i>Nouveau PDF
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link" href="{{ url_for('main.dashboard') }}">
+            <i class="bi bi-clock-history me-2"></i>Historique
+          </a>
+        </li>
+      </ul>
+    </nav>
+
+    <main class="col-md-10 py-4 px-4">
+{% endif %}
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+          <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+          </div>
+        {% endfor %}
+      {% endwith %}
+
+      {% block content %}{% endblock %}
+
+{% if current_user.is_authenticated %}
+    </main>
+  </div>
+</div>
+{% endif %}
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/js/bootstrap.bundle.min.js"></script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

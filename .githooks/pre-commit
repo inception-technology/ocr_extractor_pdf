@@ -1,0 +1,73 @@
+#!/usr/bin/env sh
+
+# Block common secret patterns before commit.
+set -eu
+
+has_error=0
+
+print_match() {
+  file="$1"
+  pattern="$2"
+  grep -nEI "$pattern" "$file" || true
+}
+
+is_placeholder_line() {
+  echo "$1" | grep -qiE "REPLACE_WITH_|YOUR_|CHANGEME|CHANGE_ME|<secret>|\$\{.*\}"
+}
+
+staged_files=$(git diff --cached --name-only --diff-filter=ACM)
+
+if [ -z "$staged_files" ]; then
+  exit 0
+fi
+
+for file in $staged_files; do
+  [ -f "$file" ] || continue
+
+  # Avoid self-matching when this hook file is committed.
+  if [ "$file" = ".githooks/pre-commit" ]; then
+    continue
+  fi
+
+  # Skip obvious binary files
+  if ! grep -Iq . "$file"; then
+    continue
+  fi
+
+  # High-signal token/key patterns
+  if grep -qEI "BEGIN (RSA|EC|OPENSSH|DSA)? ?PRIVATE KEY|AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{36}|AIza[0-9A-Za-z_-]{35}|xox[baprs]-[A-Za-z0-9-]{10,}" "$file"; then
+    echo "[pre-commit] Secret-like pattern detected in $file:"
+    print_match "$file" "BEGIN (RSA|EC|OPENSSH|DSA)? ?PRIVATE KEY|AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{36}|AIza[0-9A-Za-z_-]{35}|xox[baprs]-[A-Za-z0-9-]{10,}"
+    has_error=1
+  fi
+
+  # Environment-style assignments for common secret variable names
+  while IFS= read -r line; do
+    if is_placeholder_line "$line"; then
+      continue
+    fi
+
+    # Ignore empty assignments like KEY=
+    if echo "$line" | grep -qE "^[0-9]+:[A-Z0-9_]+\s*=\s*['\"]?\s*['\"]?\s*$"; then
+      continue
+    fi
+
+    echo "[pre-commit] Potential secret assignment in $file: $line"
+    has_error=1
+  done <<EOF
+$(grep -nE "^(SECRET_KEY|ADMIN_PASSWORD|API_KEY|ACCESS_KEY|PRIVATE_KEY|TOKEN|PASSWORD)\s*=\s*.+$" "$file" || true)
+EOF
+
+done
+
+if [ "$has_error" -ne 0 ]; then
+  cat <<'MSG'
+[pre-commit] Commit blocked to prevent sensitive data leaks.
+- Move real secrets to local-only files (.env) ignored by Git.
+- Keep only placeholders in tracked files (.env.example, .env.prod).
+- If this is a false positive, update .githooks/pre-commit with a narrow allowlist.
+MSG
+  exit 1
+fi
+
+exit 0

@@ -1,0 +1,30 @@
+services:
+  extractor_pdf:
+    build: .
+    container_name: extractor_pdf_app
+    ports:
+      - "127.0.0.1:5000:5000"   # bind localhost only — expose via nginx reverse proxy
+    volumes:
+      - ./uploads:/app/uploads
+      - extractor_pdf_data:/app/data
+    env_file:
+      - .env                     # all secrets in .env, never hardcoded here
+    environment:
+      DATABASE_PATH: /app/data/database.db
+      UPLOAD_FOLDER: /app/uploads
+      TESSERACT_CMD: /usr/bin/tesseract
+      FLASK_ENV: production
+      FLASK_DEBUG: "false"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/login')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+    restart: unless-stopped
+    read_only: false
+    security_opt:
+      - no-new-privileges:true   # prevent privilege escalation inside container
+
+volumes:
+  extractor_pdf_data:

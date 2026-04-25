@@ -1,0 +1,219 @@
+{% extends "base.html" %}
+{% block title %}Résultat #{{ extraction.id }}{% endblock %}
+
+{% block content %}
+
+<div class="d-flex align-items-center gap-3 mb-4">
+  <a href="{{ url_for('main.dashboard') }}" class="btn btn-sm btn-outline-secondary">
+    <i class="bi bi-arrow-left me-1"></i>Retour
+  </a>
+  <h4 class="mb-0 fw-bold" style="color:#1a3a5c">
+    <i class="bi bi-file-earmark-pdf text-danger me-2"></i>{{ extraction.filename }}
+  </h4>
+  <span class="badge badge-status-{{ extraction.status }} px-3 py-2 rounded-pill ms-auto">
+    {% if extraction.status == 'done' %}✓ Extraction réussie
+    {% elif extraction.status == 'error' %}✗ Erreur
+    {% else %}{{ extraction.status }}{% endif %}
+  </span>
+</div>
+
+{% if result %}
+
+<!-- Summary cards -->
+<div class="row g-3 mb-4">
+  <div class="col-md-3">
+    <div class="card p-3 text-center">
+      <div class="fs-3 fw-bold" style="color:#1a3a5c">{{ result.document.pages }}</div>
+      <div class="text-muted small">Pages</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card p-3 text-center">
+      <div class="fs-3 fw-bold" style="color:#2e75b6">{{ result.summary.tables_found }}</div>
+      <div class="text-muted small">Tableaux détectés</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card p-3 text-center">
+      <div class="fs-3 fw-bold" style="color:#e87722">{{ result.summary.fields_found }}</div>
+      <div class="text-muted small">Champs détectés</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card p-3 text-center">
+      <div class="fs-3 fw-bold" style="color:{% if result.summary.ocr_pages > result.summary.native_pages %}#856404{% else %}#155724{% endif %}">
+        {% if result.document.type == 'image_based' %}OCR{% else %}Natif{% endif %}
+      </div>
+      <div class="text-muted small">Mode d'extraction</div>
+    </div>
+  </div>
+</div>
+
+<!-- Tabs -->
+<div class="card">
+  <div class="card-header bg-white border-bottom pt-3 pb-0">
+    <ul class="nav nav-tabs card-header-tabs" id="resultTabs">
+      <li class="nav-item">
+        <a class="nav-link active" data-bs-toggle="tab" href="#tabPages">
+          <i class="bi bi-file-text me-1"></i>Pages
+        </a>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link" data-bs-toggle="tab" href="#tabTables">
+          <i class="bi bi-table me-1"></i>Tableaux
+          {% if result.summary.tables_found > 0 %}
+          <span class="badge bg-primary bg-opacity-25 text-primary ms-1">{{ result.summary.tables_found }}</span>
+          {% endif %}
+        </a>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link" data-bs-toggle="tab" href="#tabFields">
+          <i class="bi bi-ui-checks me-1"></i>Champs
+        </a>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link" data-bs-toggle="tab" href="#tabJson">
+          <i class="bi bi-braces me-1"></i>JSON brut
+        </a>
+      </li>
+    </ul>
+  </div>
+  <div class="card-body tab-content p-4">
+
+    <!-- PAGES TAB -->
+    <div class="tab-pane fade show active" id="tabPages">
+      <div class="accordion" id="pagesAccordion">
+        {% for page in result.pages %}
+        <div class="accordion-item border mb-2 rounded-3">
+          <h2 class="accordion-header">
+            <button class="accordion-button collapsed rounded-3" type="button"
+                    data-bs-toggle="collapse" data-bs-target="#page{{ page.page_number }}">
+              <span class="fw-semibold me-2">Page {{ page.page_number }}</span>
+              <span class="badge bg-secondary bg-opacity-10 text-secondary me-2">{{ page.type }}</span>
+              <span class="badge {% if page.method == 'ocr' %}bg-warning bg-opacity-10 text-warning{% else %}bg-success bg-opacity-10 text-success{% endif %} me-2">
+                {{ page.method }}
+              </span>
+              {% if page.confidence %}
+              <span class="text-muted small ms-auto">confiance: {{ (page.confidence * 100)|round(1) }}%</span>
+              {% endif %}
+            </button>
+          </h2>
+          <div id="page{{ page.page_number }}" class="accordion-collapse collapse">
+            <div class="accordion-body">
+              {% if page.text %}
+              <h6 class="text-muted mb-2">Texte extrait</h6>
+              <pre class="bg-light p-3 rounded" style="font-size:.82rem;max-height:200px;overflow-y:auto;white-space:pre-wrap">{{ page.text[:1500] }}{% if page.text|length > 1500 %}…{% endif %}</pre>
+              {% endif %}
+              {% if page.tables %}
+              <h6 class="text-muted mt-3 mb-2">Tableaux ({{ page.tables|length }})</h6>
+              {% for tbl in page.tables %}
+              <div class="table-responsive mb-2">
+                <table class="table table-sm table-bordered table-striped small">
+                  <thead class="table-dark">
+                    <tr>{% for h in tbl.headers %}<th>{{ h }}</th>{% endfor %}</tr>
+                  </thead>
+                  <tbody>
+                    {% for row in tbl.rows[:10] %}
+                    <tr>{% for h in tbl.headers %}<td>{{ row[h] }}</td>{% endfor %}</tr>
+                    {% endfor %}
+                    {% if tbl.rows|length > 10 %}
+                    <tr><td colspan="{{ tbl.headers|length }}" class="text-center text-muted">… {{ tbl.rows|length - 10 }} ligne(s) supplémentaire(s)</td></tr>
+                    {% endif %}
+                  </tbody>
+                </table>
+              </div>
+              {% endfor %}
+              {% endif %}
+              {% if page.fields %}
+              <h6 class="text-muted mt-3 mb-2">Champs détectés</h6>
+              <dl class="row small">
+                {% for k, v in page.fields.items() %}
+                <dt class="col-sm-4 text-truncate" title="{{ k }}">{{ k }}</dt>
+                <dd class="col-sm-8 text-muted">{{ v }}</dd>
+                {% endfor %}
+              </dl>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- TABLES TAB -->
+    <div class="tab-pane fade" id="tabTables">
+      {% set ns = namespace(found=false) %}
+      {% for page in result.pages %}
+        {% if page.tables %}
+          {% set ns.found = true %}
+          <h6 class="fw-semibold mb-2" style="color:#1a3a5c">Page {{ page.page_number }}</h6>
+          {% for tbl in page.tables %}
+          <div class="table-responsive mb-4">
+            <table class="table table-sm table-bordered table-hover">
+              <thead class="table-primary">
+                <tr>{% for h in tbl.headers %}<th>{{ h }}</th>{% endfor %}</tr>
+              </thead>
+              <tbody>
+                {% for row in tbl.rows %}
+                <tr>{% for h in tbl.headers %}<td>{{ row[h] }}</td>{% endfor %}</tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% endfor %}
+        {% endif %}
+      {% endfor %}
+      {% if not ns.found %}
+      <div class="text-center text-muted py-4">
+        <i class="bi bi-table fs-2 d-block mb-2"></i>Aucun tableau détecté dans ce document.
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- FIELDS TAB -->
+    <div class="tab-pane fade" id="tabFields">
+      {% set ns2 = namespace(found=false) %}
+      {% for page in result.pages %}
+        {% if page.fields %}
+          {% set ns2.found = true %}
+          <h6 class="fw-semibold mb-2" style="color:#1a3a5c">Page {{ page.page_number }}</h6>
+          <table class="table table-sm table-bordered mb-4">
+            <thead class="table-light"><tr><th>Clé</th><th>Valeur</th></tr></thead>
+            <tbody>
+              {% for k, v in page.fields.items() %}
+              <tr><td class="fw-semibold text-nowrap">{{ k }}</td><td>{{ v }}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        {% endif %}
+      {% endfor %}
+      {% if not ns2.found %}
+      <div class="text-center text-muted py-4">
+        <i class="bi bi-ui-checks fs-2 d-block mb-2"></i>Aucun champ clé-valeur détecté.
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- JSON TAB -->
+    <div class="tab-pane fade" id="tabJson">
+      <div class="d-flex justify-content-end mb-2">
+        <a href="{{ url_for('main.api_result', extraction_id=extraction.id) }}"
+           class="btn btn-sm btn-outline-secondary" target="_blank">
+          <i class="bi bi-download me-1"></i>Télécharger JSON
+        </a>
+      </div>
+      <pre class="json-output" id="jsonOutput">{{ result | tojson(indent=2) }}</pre>
+    </div>
+
+  </div>
+</div>
+
+{% else %}
+<div class="alert alert-warning">
+  <i class="bi bi-exclamation-triangle me-2"></i>
+  Aucun résultat disponible pour cette extraction.
+  {% if extraction.status == 'error' %}Le traitement a échoué.{% endif %}
+</div>
+{% endif %}
+
+{% endblock %}
